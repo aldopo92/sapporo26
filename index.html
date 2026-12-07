@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>삿포로 3박 4일</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="삿포로">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@500;600;700&family=Shippori+Mincho:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+/* VOICE occasion, calm and polished: a couple's winter food trip
+   IDEA a printed winter travel atlas: one quiet city map with a single crimson thread tracing each day
+   PICTURE the live vector map of Sapporo (snow-white land, ice-blue water, hairline street grid) with the route drawing itself stop by stop
+   COLOUR white/ice ground, ink #141a26, crimson #e23a4b thread, glacier blue #3a6fd8 for side options; cover in deep winter night
+   TYPE Noto Serif KR display + IBM Plex Sans KR text; Shippori Mincho for Japanese names
+   LAYOUT laptop: map left full height, itinerary column right; phone: map top 45%, itinerary scrolls under a sticky day header */
+:root{color-scheme:light;--bg:#fff;--soft:#f5f7fb;--line:#e4e8ef;--ink:#141a26;--ink2:#3b4354;--mute:#7b8497;--red:#e23a4b;--red-s:#fdecee;--blue:#3a6fd8;--blue-s:#edf3fd;--g:max(16px,env(safe-area-inset-left,0px));--gr:max(16px,env(safe-area-inset-right,0px));--serif:"Noto Serif KR","Nanum Myeongjo",serif;--sans:"IBM Plex Sans KR",system-ui,-apple-system,sans-serif;--ja:"Shippori Mincho","Hiragino Mincho ProN",serif}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans);overflow:hidden;word-break:keep-all;overflow-wrap:break-word;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.ico{width:18px;height:18px;flex:none}
+#app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;padding:calc(env(safe-area-inset-top,0px) + 12px) var(--gr) 12px var(--g);border-bottom:1px solid var(--line);background:#fff;position:relative;z-index:3}
+.brand{display:flex;flex-direction:column;align-items:flex-start;text-align:left;line-height:1.25}
+.bt{font:600 19px/1.2 var(--serif);letter-spacing:-.01em}
+.bs{font-size:12.5px;color:var(--mute)}
+.days{justify-self:center;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:4px;background:var(--soft);border:1px solid var(--line);border-radius:14px;width:min(560px,100%)}
+.day{display:flex;flex-direction:column;align-items:center;padding:6px 6px;border-radius:10px;line-height:1.25;transition:background .2s,color .2s}
+.day small{font-size:11.5px;color:var(--mute)}
+.day b{font-weight:600;font-size:14px;white-space:nowrap}
+.day:hover{background:#eceff5}
+.day[aria-selected=true]{background:var(--ink);color:#fff;box-shadow:0 4px 12px rgba(20,26,38,.18)}
+.day[aria-selected=true] small{color:#b9c1d3}
+.hb{display:flex;align-items:center;gap:8px}
+.dpill{font-size:13px;font-weight:600;color:var(--red);background:var(--red-s);padding:5px 10px;border-radius:999px;white-space:nowrap}
+.hbtn{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;font-size:14px;font-weight:500;white-space:nowrap;transition:border-color .2s}
+.hbtn:hover{border-color:#c7cedb}
+.hbtn b{font-weight:600;font-variant-numeric:tabular-nums;color:var(--red)}
+main.stage{display:grid;grid-template-rows:minmax(0,45fr) minmax(0,55fr);min-height:0}
+.mapwrap{position:relative;overflow:hidden;background:#f5f7fa}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.ov{position:absolute;left:0;top:0;pointer-events:none;will-change:transform}
+.here{width:60px;height:60px;margin:-30px 0 0 -30px}
+.here i{position:absolute;inset:0;border-radius:50%;border:2px solid var(--red);animation:pulse 2.2s ease-out infinite}
+@keyframes pulse{0%{transform:scale(.4);opacity:.9}100%{transform:scale(1.2);opacity:0}}
+.mover{width:40px;height:40px;margin:-20px 0 0 -20px;display:grid;place-items:center;background:#fff;color:var(--red);border-radius:50%;box-shadow:0 6px 18px rgba(20,26,38,.25),0 0 0 4px rgba(226,58,75,.16)}
+.mover .ico{width:20px;height:20px}
+.ntag{display:flex;flex-direction:column;align-items:flex-start;padding:7px 12px 8px;background:#fff;border-radius:12px;box-shadow:0 8px 24px rgba(20,26,38,.16);line-height:1.3;white-space:nowrap}
+.ntag small{font-size:11.5px;color:var(--red);font-weight:600}
+.ntag b{font:600 14px var(--serif)}
+.chip{display:flex;align-items:center;gap:6px;padding:6px 12px;background:var(--ink);color:#fff;border-radius:999px;font-size:13px;font-weight:500;white-space:nowrap;box-shadow:0 6px 16px rgba(20,26,38,.22)}
+.chip .ico{width:15px;height:15px;color:#ff8f9b}
+.zoom{position:absolute;top:12px;right:max(12px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;background:#fff;border-radius:12px;box-shadow:0 4px 16px rgba(20,26,38,.12);overflow:hidden}
+.zoom button{width:40px;height:40px;display:grid;place-items:center;color:var(--ink2)}
+.zoom button+button{border-top:1px solid var(--line)}
+.zoom button:hover{background:var(--soft)}
+.dock{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:5px;background:rgba(255,255,255,.95);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-radius:999px;box-shadow:0 10px 30px rgba(20,26,38,.16);max-width:calc(100% - 24px)}
+.rb{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;color:var(--ink2);flex:none}
+.rb:hover{background:var(--soft)}
+.rb:disabled{opacity:.3;cursor:default;background:none}
+.rb[aria-pressed=true]{background:var(--red-s);color:var(--red)}
+.go{display:flex;align-items:center;gap:12px;height:44px;padding:0 16px 0 20px;border-radius:999px;background:var(--ink);color:#fff;text-align:left;min-width:0;transition:transform .15s}
+.go:active{transform:scale(.97)}
+.go span{display:flex;flex-direction:column;line-height:1.2;min-width:0}
+.go small{font-size:11px;color:#aab3c6}
+.go b{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:210px}
+.go .ico{width:16px;height:16px}
+.sheet{position:relative;overflow:auto;background:var(--bg);border-top:1px solid var(--line);overscroll-behavior:contain}
+.dhead{position:sticky;top:0;z-index:2;background:rgba(255,255,255,.96);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding:18px var(--gr) 14px var(--g);border-bottom:1px solid var(--line)}
+.dlabel{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--red);font-weight:600}
+.dlabel span:last-child{color:var(--mute);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dhead h2{margin:4px 0 2px;font:700 30px/1.2 var(--serif);letter-spacing:-.02em}
+.dhead p{margin:0;color:var(--mute);font-size:14px}
+.prog{display:grid;gap:4px;margin-top:12px}
+.prog i{height:4px;border-radius:2px;background:var(--line)}
+.prog i.now{background:#f4b3bb}
+.prog i.on{background:var(--red)}
+.links{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.links a{display:inline-flex;align-items:center;gap:5px;font-size:13px;text-decoration:none;color:var(--ink2);padding:5px 11px;border-radius:999px;background:var(--soft);border:1px solid var(--line)}
+.links a:hover{border-color:#c7cedb}
+.links .ico{width:14px;height:14px;color:var(--red)}
+.tl{list-style:none;margin:0;padding:16px var(--gr) 8px var(--g)}
+.it,.leg{display:grid;grid-template-columns:54px 28px minmax(0,1fr);column-gap:8px}
+.tm{padding-top:14px;text-align:right;font-variant-numeric:tabular-nums;line-height:1.2}
+.tm b{display:block;font:600 16px var(--serif);white-space:nowrap}
+.tm small{display:block;font-size:12px;color:var(--mute);margin-top:3px;white-space:nowrap}
+.rail{position:relative;display:flex;justify-content:center}
+.rail::before{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--line)}
+.tl>li:first-child .rail::before{top:24px}
+.tl>li:last-child .rail::before{bottom:auto;height:24px}
+.leg .rail::before{background:none;border-left:1px dashed #c3cad7;width:0}
+.node{position:relative;z-index:1;margin-top:12px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#fff;border:1.5px solid var(--ink);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;transition:background .2s,box-shadow .2s}
+.node .ico{width:14px;height:14px}
+.past .node{border-color:var(--red);color:var(--red)}
+.cur .node{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 0 5px var(--red-s)}
+.done .node{background:var(--ink);border-color:var(--ink);color:#fff}
+.ct{padding:10px 14px 14px;margin:2px 0 4px;border-radius:16px;cursor:pointer;transition:background .2s,box-shadow .2s}
+.ct:hover{background:var(--soft)}
+.cur .ct,.cur .ct:hover{background:#fff;box-shadow:0 12px 32px rgba(20,26,38,.09),0 0 0 1px var(--line)}
+.cat{display:flex;align-items:center;gap:6px;margin:0;font-size:12.5px;font-weight:600;color:var(--red)}
+.cat .ico{width:15px;height:15px}
+.ct h3,.sc h3{margin:3px 0 0;font:600 19px/1.35 var(--serif);letter-spacing:-.01em}
+.done .ct h3{color:var(--mute)}
+.ja{margin:1px 0 0;font:500 13.5px/1.5 var(--ja);color:var(--mute)}
+.desc{margin:8px 0 0;color:var(--ink2);font-size:14.5px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.tag{font-size:12.5px;font-weight:500;padding:3px 10px;border-radius:999px;background:var(--soft);color:var(--ink2);border:1px solid var(--line);white-space:nowrap}
+.tag.red{background:var(--red-s);color:#b3202e;border-color:#f6c8ce}
+.dl{margin:12px 0 0;display:grid;grid-template-columns:max-content minmax(0,1fr);font-size:13.5px;border-top:1px solid var(--line)}
+.dl dt,.dl dd{padding:7px 0;border-bottom:1px solid var(--line)}
+.dl dt{color:var(--mute);padding-right:16px}
+.dl dd{margin:0;color:var(--ink2);overflow-wrap:anywhere}
+.act{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}
+.lk{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:500;text-decoration:none;color:var(--ink2)}
+.lk .ico{width:16px;height:16px;color:var(--red)}
+.lk:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.chk{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);font-size:13.5px;font-weight:500;color:var(--ink2);background:#fff;transition:background .2s,color .2s}
+.chk .ico{width:15px;height:15px}
+.chk:hover{border-color:#c7cedb}
+.chk[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.lg{display:flex;align-items:center;gap:8px;padding:6px 14px 10px;font-size:13px;color:var(--mute)}
+.lg .ico{width:16px;height:16px;color:#9aa3b5}
+.side{padding:8px var(--gr) calc(36px + env(safe-area-inset-bottom,0px)) var(--g)}
+.side h4{display:flex;align-items:center;gap:10px;margin:14px 0 10px;font:600 17px var(--serif)}
+.dia{width:9px;height:9px;background:var(--blue);transform:rotate(45deg);border-radius:2px;flex:none}
+.sg{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.sc{padding:14px 16px;border-radius:14px;background:var(--blue-s)}
+.sc.map{cursor:pointer}
+.sc .cat{color:var(--blue)}
+.sc h3{font-size:17px}
+.sc .dl{border-top-color:#d6e2f6}
+.sc .dl dt,.sc .dl dd{border-bottom-color:#d6e2f6}
+.sc .act{justify-content:flex-start}
+.sc .lk .ico{color:var(--blue)}
+.modal{position:fixed;inset:0;z-index:40;display:grid;align-items:end;background:rgba(12,18,30,.42)}
+.mbox{max-height:90%;overflow:auto;background:#fff;border-radius:22px 22px 0 0;padding:20px var(--gr) calc(24px + env(safe-area-inset-bottom,0px)) var(--g);box-shadow:0 -10px 40px rgba(12,18,30,.2)}
+.mhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:6px}
+.mhead h2{margin:0;font:700 24px var(--serif)}
+.x{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--soft);color:var(--ink2)}
+.mbody h3{margin:26px 0 8px;font:600 18px var(--serif)}
+.mbody h4{margin:16px 0 4px;font-size:13.5px;font-weight:600;color:var(--mute)}
+.mbody ul{margin:0;padding-left:1.1em;color:var(--ink2)}
+.mbody li{margin:4px 0}
+.mbody li b{color:var(--ink);font-weight:600;white-space:nowrap}
+.mbody p{margin:6px 0;color:var(--ink2)}
+.sync{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)!important;margin:2px 0 14px!important}
+.sync i{width:8px;height:8px;border-radius:50%;background:#c3cad7;flex:none}
+.sync.live i{background:#2fb36b;box-shadow:0 0 0 4px #dff5e8}
+.todo{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.todo label{display:grid;grid-template-columns:26px minmax(0,1fr);gap:14px;align-items:start;padding:14px 16px;border:1px solid var(--line);border-radius:14px;cursor:pointer;transition:background .2s}
+.todo label:hover{background:var(--soft)}
+.todo input{appearance:none;-webkit-appearance:none;width:26px;height:26px;margin:1px 0 0;border-radius:50%;border:1.5px solid #b9c1d0;background:#fff center/14px no-repeat;cursor:pointer;transition:background-color .2s,border-color .2s}
+.todo input:checked{background-color:var(--red);border-color:var(--red);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E")}
+.todo b{display:block;font:600 16px/1.4 var(--serif)}
+.todo span{display:block;font-size:13.5px;color:var(--mute);margin-top:2px}
+.todo input:checked+div b{color:var(--mute);text-decoration:line-through;text-decoration-color:#c3cad7}
+.tw{overflow-x:auto}
+.mbody table{width:100%;border-collapse:collapse;font-size:13.5px}
+.mbody th,.mbody td{text-align:left;vertical-align:top;padding:9px 12px 9px 0;border-bottom:1px solid var(--line)}
+.mbody thead th{font-size:12.5px;color:var(--mute);font-weight:600;white-space:nowrap}
+.mbody td{color:var(--ink2)}
+.mbody td:first-child{font-weight:500;color:var(--ink)}
+.mbody td:nth-child(3),.mbody td:nth-child(4){white-space:nowrap}
+.warn{padding:10px 14px;border-radius:12px;background:var(--red-s);color:#9f1f2c!important}
+.src{font-size:12.5px;color:var(--mute)!important;margin-top:18px!important}
+#cover{position:fixed;inset:0;z-index:30;overflow:hidden;background:linear-gradient(180deg,#0a1630 0%,#10244a 50%,#1b3a66 100%);color:#fff}
+#scn{position:absolute;inset:0;width:100%;height:100%}
+#snow{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.cin{position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;gap:12px;max-width:1240px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + max(8vh,36px)) max(6vw,24px,env(safe-area-inset-right,0px)) 0 max(6vw,24px,env(safe-area-inset-left,0px))}
+.cd{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:14px;color:#c7d3ea}
+.cd b{font-weight:600;color:#fff;background:var(--red);padding:3px 11px;border-radius:999px;font-size:13px}
+#cover h1{margin:6px 0 0;font:700 clamp(44px,7.6vw,92px)/1.06 var(--serif);letter-spacing:-.035em}
+.csub{margin:0;font:500 clamp(18px,2.3vw,26px)/1.4 var(--serif);color:#d3ddf0}
+.stats{display:flex;gap:clamp(22px,4vw,48px);margin:12px 0 2px}
+.stats div{display:flex;flex-direction:column;line-height:1.1}
+.stats b{font:600 clamp(30px,4vw,42px) var(--serif);font-variant-numeric:tabular-nums}
+.stats b small{font-size:.5em;font-weight:500;margin-left:2px;color:#c7d3ea}
+.stats span{font-size:13px;color:#93a5c8;margin-top:6px}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.start{display:inline-flex;align-items:center;gap:10px;height:52px;padding:0 24px;border-radius:999px;background:#fff;color:var(--ink);font-size:16px;font-weight:600;box-shadow:0 12px 30px rgba(0,0,0,.28);transition:transform .15s}
+.start:hover{transform:translateY(-1px)}
+.start .ico{width:18px;height:18px;color:var(--red)}
+.ghost{display:inline-flex;align-items:center;gap:8px;height:52px;padding:0 20px;border-radius:999px;border:1px solid rgba(255,255,255,.3);color:#e6ecf7;font-size:15px;font-weight:500;background:rgba(10,22,48,.25)}
+.ghost:hover{background:rgba(255,255,255,.08)}
+.ghost b{color:#ff9aa5;font-weight:600}
+.cfoot{text-wrap:balance;position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);z-index:1;margin:0;text-align:center;font-size:12.5px;color:#5a6782;padding:0 var(--gr) 0 var(--g)}
+@keyframes blink{0%,55%{opacity:1}75%,100%{opacity:.15}}
+.blink{animation:blink 1.8s infinite}
+@media(prefers-reduced-motion:reduce){.here i,.blink{animation:none}}
+@media(min-width:900px){
+ main.stage{grid-template-rows:none;grid-template-columns:minmax(0,1fr) minmax(400px,460px)}
+ .sheet{border-top:0;border-left:1px solid var(--line)}
+ .dhead,.tl,.side{padding-left:24px;padding-right:max(24px,env(safe-area-inset-right,0px))}
+ .it,.leg{grid-template-columns:60px 30px minmax(0,1fr)}
+ .modal{align-items:center;justify-items:center}
+ .mbox{width:min(760px,92vw);max-height:86vh;border-radius:22px;padding:26px 30px 30px}
+}
+@media(max-width:760px){
+ .top{grid-template-columns:minmax(0,1fr) auto;row-gap:10px;padding-bottom:10px}
+ .days{grid-column:1/-1;grid-row:2;width:100%}
+ .hbtn .lb{display:none}
+ .hbtn{padding:0 12px}
+}
+@media(max-width:600px){
+ .mbody .stack thead{display:none}
+ .mbody .stack tr{display:grid;padding:10px 0;border-bottom:1px solid var(--line)}
+ .mbody .stack td{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:10px;border:0;padding:2px 0;white-space:normal!important}
+ .mbody .stack td::before{content:attr(data-l);color:var(--mute);font-size:12.5px;font-weight:400}
+ .go b{max-width:150px}
+ .dhead h2{font-size:26px}
+}
+@media(max-width:380px){.dpill{display:none}.go b{max-width:118px}}
+
+.mapwrap{z-index:0;isolation:isolate}
+.leaflet-container{background:#eef1f5;font-family:var(--sans)}
+.leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.8)!important}
+.leaflet-bottom.leaflet-right{bottom:70px}
+.leaflet-control-scale{margin:12px 0 0 12px!important}
+.leaflet-control-scale-line{border-color:var(--ink)!important;color:var(--ink);background:rgba(255,255,255,.85)!important;font:500 11px var(--sans)}
+.zoom,.dock,.chip{z-index:1100}
+.chip{position:absolute;left:50%;bottom:78px;transform:translateX(-50%);pointer-events:none}
+.pin{display:grid!important;place-items:center;border-radius:50%;font:600 12px/1 var(--sans);background:var(--red);color:#fff;border:2px solid #fff;box-shadow:0 2px 8px rgba(20,26,38,.35)}
+.pin.todo{background:#fff;color:var(--ink);border:1.8px solid var(--ink)}
+.pin.done{background:var(--ink)}
+.pin.cur{font-size:13.5px;box-shadow:0 0 0 6px rgba(226,58,75,.22),0 3px 10px rgba(20,26,38,.35)}
+.pin .ico{width:14px;height:14px}
+.hotelm span{display:grid;place-items:center;width:22px;height:22px;border-radius:7px;background:var(--ink);color:#fff;font:600 11px var(--sans);box-shadow:0 2px 6px rgba(20,26,38,.3)}
+.diam i{display:block;width:11px;height:11px;margin:1.5px;background:var(--blue);border:2px solid #fff;transform:rotate(45deg);box-shadow:0 1px 5px rgba(20,26,38,.35)}
+.herem .here{position:absolute;left:0;top:0}
+.tagm .ntag{position:absolute;left:0;bottom:24px;transform:translateX(-50%)}
+.moverm .mover{position:absolute;left:0;top:0}
+</style>
+</head>
+<body>
+
+<div id="app">
+ <header class="top">
+  <button class="brand" id="bBrand" aria-label="표지 보기"><span class="bt">삿포로 3박 4일</span><span class="bs">12.16 – 12.19 · 둘이서</span></button>
+  <nav class="days" id="tabs" role="tablist" aria-label="여행 날짜"></nav>
+  <div class="hb"><span class="dpill" id="dpill"></span><button class="hbtn" id="bTodo" aria-label="예약 체크리스트"></button><button class="hbtn" id="bNotes" aria-label="여행 노트"></button></div>
+ </header>
+ <main class="stage">
+  <section class="mapwrap" id="mapwrap" aria-label="여행 지도">
+   <div id="map"></div>
+   <div class="chip" id="chip" hidden></div>
+   <div class="zoom"><button id="zin" aria-label="확대"></button><button id="zout" aria-label="축소"></button><button id="zfit" aria-label="오늘 동선 전체 보기"></button></div>
+   <div class="dock"><button class="rb" id="bPrev" aria-label="이전"></button><button class="go" id="bGo"></button><button class="rb" id="bAuto" aria-pressed="false"></button></div>
+  </section>
+  <section class="sheet" id="sheet">
+   <div class="dhead" id="dhead">
+    <div class="dlabel"><span id="dLab"></span><span id="dDone"></span></div>
+    <h2 id="dTitle"></h2>
+    <p id="dSub"></p>
+    <div class="prog" id="dProg"></div>
+    <div class="links" id="dLinks"></div>
+   </div>
+   <ol class="tl" id="log"></ol>
+   <div class="side" id="side"></div>
+  </section>
+ </main>
+</div>
+
+<div id="cover">
+ <svg id="scn" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+ <canvas id="snow"></canvas>
+ <div class="cin">
+  <div class="cd"><b id="cD"></b><span>2026. 12. 16 수 — 12. 19 토</span></div>
+  <h1>삿포로 3박 4일</h1>
+  <p class="csub">둘이서 떠나는 겨울 미식 여행</p>
+  <div class="stats"><div><b>4<small>일</small></b><span>여정</span></div><div><b id="nS">20</b><span>정류지</span></div><div><b id="nM">6</b><span>식사</span></div></div>
+  <div class="cta"><button class="start" id="bStart"></button><button class="ghost" id="bTodo2"></button></div>
+ </div>
+ <p class="cfoot">신치토세 IN 12.16 10:00 · OUT 12.19 11:00 · 삿포로 프린스 호텔 3박</p>
+</div>
+
+<div class="modal" id="modal" hidden>
+ <div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="mhead"><h2 id="mTitle"></h2><button class="x" id="mClose" aria-label="닫기"></button></div>
+  <div class="mbody" id="mBody"></div>
+ </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const ease=t=>t<.5?2*t*t:1-(-2*t+2)**2/2;
+
+/* ---------- icons ---------- */
+const IC={
+ plane:['f','M21 12c0-.8-.7-1.5-1.5-1.5H14L9.5 3H7.6l2.4 7.5H5.2L3.6 8.2H2l1 3.8-1 3.8h1.6l1.6-2.3H10L7.6 21h1.9l4.5-7.5h5.5c.8 0 1.5-.7 1.5-1.5z'],
+ meal:['s','M7 3v7M4.5 3v4.5a2.5 2.5 0 0 0 5 0V3M7 10v11M17 21V3c-2 0-3.5 2.5-3.5 6v4.5H17'],
+ train:['s','M7 3h10a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM4 11h16M8.5 14.5h.01M15.5 14.5h.01M8 18l-2.5 3M16 18l2.5 3'],
+ sub:['s','M8 3h8a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4zM4 10h16M12 3v7M8.5 14.5h.01M15.5 14.5h.01M8 18l-2.5 3M16 18l2.5 3'],
+ car:['s','M5 17h14v-4.5L17 7H7l-2 5.5zM3.5 12.5h17M7 17v2.5M17 17v2.5M8 14.8h.01M16 14.8h.01'],
+ taxi:['s','M5 17h14v-4.5L17 7H7l-2 5.5zM3.5 12.5h17M7 17v2.5M17 17v2.5M10 7V4.5h4V7'],
+ walk:['s','M13.5 3.5h.01M10 21l2.5-6.5 3 3V21M12.5 14.5l1-6 3 3.5h3M13.5 8.5l-4 1.8-1.3 3.7'],
+ sight:['s','M4.5 7.5h3l2-2.5h5l2 2.5h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1zM12 16a3.3 3.3 0 1 0 0-6.6 3.3 3.3 0 0 0 0 6.6z'],
+ cup:['s','M4 9h13v4.5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3.5v2.5M12 3.5v2.5'],
+ bag:['s','M5 8h14l-1.2 13H6.2zM9 8V6.5a3 3 0 0 1 6 0V8'],
+ house:['s','M3.5 11 12 4l8.5 7M5.5 9.5V20h13V9.5M10 20v-5.5h4V20'],
+ pin:['s','M12 21s-6.5-5.8-6.5-11a6.5 6.5 0 0 1 13 0c0 5.2-6.5 11-6.5 11zM12 12.3a2.3 2.3 0 1 0 0-4.6 2.3 2.3 0 0 0 0 4.6z'],
+ check:['s','M5 12.5l4.5 4.5L19 7.5'],
+ play:['f','M8 5.5v13a.8.8 0 0 0 1.2.7l10.3-6.5a.8.8 0 0 0 0-1.4L9.2 4.8A.8.8 0 0 0 8 5.5z'],
+ pause:['f','M7 5h3.5v14H7zM13.5 5H17v14h-3.5z'],
+ prev:['s','M15 5.5 8.5 12l6.5 6.5'],
+ arrow:['s','M5 12h14M13 6l6 6-6 6'],
+ ff:['f','M4 6.2v11.6a.7.7 0 0 0 1.1.6l7.4-5.8a.7.7 0 0 0 0-1.2L5.1 5.6a.7.7 0 0 0-1.1.6zM12.5 6.2v11.6a.7.7 0 0 0 1.1.6l7.4-5.8a.7.7 0 0 0 0-1.2l-7.4-5.8a.7.7 0 0 0-1.1.6z'],
+ fit:['s','M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'],
+ plus:['s','M12 5v14M5 12h14'],minus:['s','M5 12h14'],
+ x:['s','M6 6l12 12M18 6 6 18'],
+ list:['s','M10 6.5h10M10 12h10M10 17.5h10M4 6.5l1.2 1.2L7.5 5.3M4 12l1.2 1.2 2.3-2.4M4 17.5l1.2 1.2 2.3-2.4'],
+ book:['s','M3 5.5c2.6-1.1 5.6-1 9 1 3.4-2 6.4-2.1 9-1V19c-2.6-1.1-5.6-1-9 1-3.4-2-6.4-2.1-9-1zM12 6.5V20']
+};
+const icon=n=>{const d=IC[n];if(!d)return'';return d[0]==='f'?`<svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="${d[1]}"/></svg>`:`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d[1]}"/></svg>`};
+
+/* ---------- itinerary (Notion: 삿포로 2026.12.16–19 · 식사 & 일정) ---------- */
+const P={intl:[42.7893,141.6772],cts:[42.7873,141.6812],sky:[42.6,141.2],away:[42.56,141.28],hotel:[43.05625,141.34119],sst:[43.0686,141.3508],odori:[43.0605,141.352],n11:[43.05854,141.34039],n18:[43.0573,141.331],maru:[43.0557,141.31908],mermaid:[43.05774,141.35729],hanamaru:[43.05511,141.3526],moliere:[43.0574,141.31158],shrine:[43.05424,141.30771],unamei:[43.05746,141.31671],xmas:[43.06086,141.35436],rental:[43.05759,141.34207],moere:[43.1225,141.4265],toriton:[43.10377,141.53938],tsutaya:[43.11491,141.53974],asahi:[43.03968,141.31503],komatsu:[43.0441,141.30695],uoichi:[43.0565,141.3244]};
+const U={
+ d1:'https://www.google.com/maps/dir/?api=1&origin=Sapporo%20Prince%20Hotel&origin_place_id=ChIJL2v8tJEpC18RjXUnDgRzyxc&destination=%E6%A0%B9%E5%AE%A4%E8%8A%B1%E3%81%BE%E3%82%8B%20%E3%82%B3%E3%82%B3%E3%83%8E%E3%82%B9%E3%82%B9%E3%82%AD%E3%83%8E%E5%BA%97&destination_place_id=ChIJWwgmO_YpC18RM0sWaNAfRjk&travelmode=walking&waypoints=Mermaid%20Coffee%20Roasters&waypoint_place_ids=ChIJMeHdZnApC18RhUmGUbAfkSk',
+ d2a:'https://www.google.com/maps/dir/?api=1&origin=Moliere%20Sapporo&origin_place_id=ChIJ14UhkcMpC18RYEwgnUQ8T10&destination=%E3%81%86%E3%81%AA%E6%98%8E&destination_place_id=ChIJW3y2nsEpC18RjabZB_61zOo&travelmode=walking&waypoints=%E5%8C%97%E6%B5%B7%E9%81%93%E7%A5%9E%E5%AE%AE&waypoint_place_ids=ChIJk6jwxNwpC18RCNdmWzXijew',
+ d2b:'https://www.google.com/maps/dir/?api=1&origin=%E3%81%86%E3%81%AA%E6%98%8E&origin_place_id=ChIJW3y2nsEpC18RjabZB_61zOo&destination=%E3%83%9F%E3%83%A5%E3%83%B3%E3%83%98%E3%83%B3%E3%83%BB%E3%82%AF%E3%83%AA%E3%82%B9%E3%83%9E%E3%82%B9%E5%B8%82%20%E5%A4%A7%E9%80%9A%E5%85%AC%E5%9C%92&destination_place_id=ChIJRQiGZnIpC18R8sF_vCdnxnw&travelmode=transit',
+ d3a:'https://www.google.com/maps/dir/?api=1&origin=%E3%83%8B%E3%83%83%E3%83%9D%E3%83%B3%E3%83%AC%E3%83%B3%E3%82%BF%E3%82%AB%E3%83%BC%20%E5%8D%971%E6%9D%A1%E8%A5%BF10%E4%B8%81%E7%9B%AE&origin_place_id=ChIJV_zWhpApC18R52IwKjHkTXA&destination=%E6%B1%9F%E5%88%A5%20%E8%94%A6%E5%B1%8B%E6%9B%B8%E5%BA%97&destination_place_id=ChIJWQhJYRgyC18RntSXjolZXjQ&travelmode=driving&waypoints=%E3%83%A2%E3%82%A8%E3%83%AC%E6%B2%BC%E5%85%AC%E5%9C%92%20%E3%82%AC%E3%83%A9%E3%82%B9%E3%81%AE%E3%83%94%E3%83%A9%E3%83%9F%E3%83%83%E3%83%89%7C%E5%9B%9E%E8%BB%A2%E5%AF%BF%E5%8F%B8%E3%83%88%E3%83%AA%E3%83%88%E3%83%B3%20%E6%B1%9F%E5%88%A5%E5%BA%97&waypoint_place_ids=ChIJ70pBQa0vC18R5yK7zJavSwE%7CChIJFRtaZA0yC18RX0fQEgHyDyE',
+ d3b:'https://www.google.com/maps/dir/?api=1&origin=%E6%B1%9F%E5%88%A5%20%E8%94%A6%E5%B1%8B%E6%9B%B8%E5%BA%97&origin_place_id=ChIJWQhJYRgyC18RntSXjolZXjQ&destination=%E3%83%8B%E3%83%83%E3%83%9D%E3%83%B3%E3%83%AC%E3%83%B3%E3%82%BF%E3%82%AB%E3%83%BC%20%E5%8D%971%E6%9D%A1%E8%A5%BF10%E4%B8%81%E7%9B%AE&destination_place_id=ChIJV_zWhpApC18R52IwKjHkTXA&travelmode=driving',
+ d3c:'https://www.google.com/maps/dir/?api=1&origin=%E3%83%8B%E3%83%83%E3%83%9D%E3%83%B3%E3%83%AC%E3%83%B3%E3%82%BF%E3%82%AB%E3%83%BC%20%E5%8D%971%E6%9D%A1%E8%A5%BF10%E4%B8%81%E7%9B%AE&origin_place_id=ChIJV_zWhpApC18R52IwKjHkTXA&destination=%E6%97%A5%E6%9C%AC%E6%96%99%E7%90%86%E3%81%93%E3%81%BE%E3%81%A4&destination_place_id=ChIJ-2wUiB3WCl8Rjsf0aFapVeQ&travelmode=driving&waypoints=%E6%97%AD%E5%B1%B1%E8%A8%98%E5%BF%B5%E5%85%AC%E5%9C%92&waypoint_place_ids=ChIJwctrBgLWCl8RJLccEEQJbJo',
+ d4:'https://www.google.com/maps/dir/?api=1&origin=Sapporo%20Prince%20Hotel&origin_place_id=ChIJL2v8tJEpC18RjXUnDgRzyxc&destination=%E6%96%B0%E5%8D%83%E6%AD%B3%E7%A9%BA%E6%B8%AF%20%E5%9B%BD%E5%86%85%E7%B7%9A%E3%82%BF%E3%83%BC%E3%83%9F%E3%83%8A%E3%83%AB&travelmode=transit'
+};
+const HOTEL_PID='ChIJL2v8tJEpC18RjXUnDgRzyxc';
+const DAYS=[
+{date:'12.16',dow:'수',long:'12월 16일 수요일',title:'도착, 스스키노의 밤',sub:'신치토세 → 삿포로역 → 호텔 → 스스키노',start:null,links:[['호텔 → Mermaid → 하나마루 · 도보',U.d1]],stops:[
+ {id:'d1-1',at:'intl',time:'10:00',icon:'plane',cat:'도착',name:'신치토세공항 도착',ja:'新千歳空港',desc:'국제선 터미널 도착. 연결통로로 국내선 터미널 3층 라멘 도조로 바로 이동.',rows:[['항공','12/16 10:00 도착 · 12/19 11:00 출발']],q:'新千歳空港 国際線ターミナル',via:{mode:'plane',path:['sky','intl'],label:'신치토세 착륙 · 10:00'}},
+ {id:'d1-2',at:'cts',time:'~11:00',icon:'meal',cat:'점심',name:'에비소바 이치겐',ja:'えびそば一幻',desc:'새우 라멘. 오픈 전부터 줄이 서는 곳.',rows:[['위치','국내선 터미널 3F 北海道ラーメン道場(홋카이도 라멘 도조)'],['결제','카드 (추정)']],q:'えびそば一幻 新千歳空港店',via:{mode:'walk',path:['intl','cts'],label:'연결통로 → 국내선 3F'}},
+ {id:'d1-3',at:'sst',time:'~12:30',icon:'train',cat:'이동',name:'JR 쾌속 에어포트 → 삿포로역',ja:'快速エアポート · 札幌駅',desc:'약 40분. 공항역은 국내선 터미널 지하.',q:'札幌駅',via:{mode:'jr',path:'CH_R',label:'JR 쾌속 에어포트 · 약 40분'}},
+ {id:'d1-4',at:'hotel',time:'오후',icon:'house',cat:'숙소',name:'삿포로 프린스 호텔 체크인',ja:'札幌プリンスホテル',desc:'3박. 가장 가까운 역은 西11丁目(니시주잇초메)역, 도자이선.',rows:[['주소','中央区 南2条西11丁目 (미나미2조 니시11초메)'],['맞은편','LAWSON 南2西11 · 24시간 · 80m'],['장보기','まいばすけっと 南1西10 · 7:00–23:00 · 도보 5분']],q:'Sapporo Prince Hotel',pid:HOTEL_PID,via:{mode:'sub',path:['sst','odori','n11','hotel'],label:'지하철 · 大通(오도리) 환승'}},
+ {id:'d1-5',at:'hanamaru',time:'17:00',icon:'meal',cat:'저녁',name:'네무로 하나마루 코코노 스스키노점',ja:'根室花まる ココノススキノ店',desc:'회전초밥. 17:00에 발권하고 QR로 LINE 알림 등록 → 차례가 오면 입장.',tags:[['17:00 발권','red'],['LINE 알림',''],['21:00 마감','']],rows:[['위치','COCONO SUSUKINO B1F · すすきの역 직결'],['결제','카드'],['기다리며','같은 건물 B2F ダイイチ(다이이치) · 10:00–21:00 · 신선식품·도시락']],q:'根室花まる ココノススキノ店',pid:'ChIJWwgmO_YpC18RM0sWaNAfRjk',via:{mode:'walk'}}
+],side:[
+ {at:'mermaid',icon:'cup',time:'(선택) ~17:30',name:'Mermaid Coffee Roasters',desc:'하나마루 발권 후 기다리는 동안. 18:00 마감 · 하나마루에서 도보 5분.',rows:[['주소','中央区 南3条西1丁目12']],q:'Mermaid Coffee Roasters Sapporo',pid:'ChIJMeHdZnApC18RhUmGUbAfkSk'}
+]},
+{date:'12.17',dow:'목',long:'12월 17일 목요일',title:'마루야마에서 하루',sub:'모리에르 → 홋카이도 신궁 → 우나메이 → 크리스마스 시장',start:'hotel',links:[['모리에르 → 신궁 → 우나메이 · 도보',U.d2a],['우나메이 → 크리스마스 시장 · 지하철',U.d2b]],stops:[
+ {id:'d2-1',at:'moliere',time:'12:00',icon:'meal',cat:'점심',name:'레스토랑 모리에르',ja:'レストラン・モリエール',desc:'약 3시간 코스. 공원 뷰 좌석 요청.',tags:[['예약 필요','red'],['¥14,800','']],rows:[['예약','전화'],['영업','11:30–14:00 · 17:30–20:00 · 화·수 휴무 (타베로그)'],['결제','카드'],['주소','中央区 宮ケ丘2-1-1 ラファイエット宮ヶ丘 1F']],q:'Moliere Sapporo',pid:'ChIJ14UhkcMpC18RYEwgnUQ8T10',via:{mode:'sub',path:['hotel','n11','n18','maru','moliere'],label:'도자이선 西11丁目 → 円山公園 · 도보 10분'}},
+ {id:'d2-2',at:'shrine',time:'15:00~',icon:'sight',cat:'산책',name:'홋카이도 신궁 · 마루야마 공원',ja:'北海道神宮 · 円山公園',desc:'신궁은 16:00 폐문 (Google 기준). 모리에르 끝나면 바로 이동.',tags:[['16:00 폐문','red']],q:'北海道神宮',pid:'ChIJk6jwxNwpC18RCNdmWzXijew',via:{mode:'walk'}},
+ {id:'d2-3',at:'unamei',time:'17:00',icon:'meal',cat:'저녁',name:'우나메이',ja:'うな明',desc:'장어. 円山公園(마루야마코엔)역 도보 3분.',tags:[['현금만','red'],['L.O. 19:30','']],rows:[['결제','현금만 · 2인 ¥8,000–12,000'],['예약','12/17 17:00'],['전화','011-612-5777'],['주소','中央区 北1条西27丁目3-1']],q:'うな明 札幌',pid:'ChIJW3y2nsEpC18RjabZB_61zOo',via:{mode:'walk'}},
+ {id:'d2-4',at:'xmas',time:'19:00–21:00',icon:'sight',cat:'야경',name:'오도리 공원 크리스마스 시장',ja:'ミュンヘン・クリスマス市',desc:'大通公園 2丁目.',tags:[['21:00 종료','']],q:'ミュンヘン・クリスマス市 大通公園',pid:'ChIJRQiGZnIpC18R8sF_vCdnxnw',via:{mode:'sub',path:['unamei','maru','n18','n11','odori','xmas'],label:'도자이선 円山公園 → 大通'}}
+],side:[
+ {at:'uoichi',icon:'bag',time:'마루야마에서',name:'마루야마 우오이치',ja:'円山うおいち',desc:'해산물 테이크아웃. 초밥 네타가 크고 저렴 (리뷰). 우나메이 인근.',rows:[['위치','大通西23丁目'],['영업','10:00–20:00 · 수 휴무']],q:'円山うおいち'},
+ {icon:'bag',time:'24시간',name:'삿포로 푸드센터 마루야마점',ja:'札幌フードセンター 円山店',desc:'이온 홋카이도 계열. 구색 제한·신선도 편차 (리뷰).',rows:[['위치','大通西23丁目 円山ビル']],q:'札幌フードセンター 円山店'}
+]},
+{date:'12.18',dow:'금',long:'12월 18일 금요일',title:'모에레누마와 에베츠',sub:'오전엔 렌트카로 모에레누마 → 토리톤 → 츠타야, 반납 후 택시로 아사히야마 → 코마츠',start:'hotel',links:[['오전 · 렌트카 → 모에레누마 → 토리톤 → 츠타야',U.d3a],['오후 · 츠타야 → 렌트카 반납',U.d3b],['저녁 · 반납 → 아사히야마 → 코마츠',U.d3c]],stops:[
+ {id:'d3-1',at:'rental',time:'08:00',icon:'car',cat:'이동',name:'렌트카 픽업',ja:'ニッポンレンタカー 南1条西10丁目',desc:'호텔 도보 3분. 겨울 타이어. 반납도 같은 영업소.',rows:[['영업','8:00–19:00'],['운전','좌측통행 · 눈길/빙판 주의 · 16:01 일몰 후 어두워짐'],['지참','국제운전면허증 + 한국 면허증 + 여권'],['연료','가득 채워 반납이 일반적 → 예약 조건 확인']],q:'ニッポンレンタカー 南1条西10丁目',pid:'ChIJV_zWhpApC18R52IwKjHkTXA',via:{mode:'walk',label:'도보 3분 · 호텔 → 닛폰렌터카'}},
+ {id:'d3-2',at:'moere',time:'09:00–10:40',icon:'sight',cat:'관광',name:'모에레누마 공원 · 유리 피라미드',ja:'モエレ沼公園 ガラスのピラミッド',desc:'노구치 갤러리 · AKARI 숍 (1인 1점 제한 가능성).',tags:[['P2 주차','red'],['월 휴관','']],rows:[['영업','유리 피라미드 9:00–17:00'],['주차','겨울엔 P2(유리 피라미드 옆 · 100대 · 7–22시)·P3(남측 · 100대 · 7–17시)만. P1(동측)·P4(서측)는 11/20부터 폐쇄'],['진입','동측 게이트(三角点通側)로 들어가 P2'],['겨울 용품','스노슈·썰매 대여는 1/5부터라 이번엔 불가']],q:'モエレ沼公園 ガラスのピラミッド',pid:'ChIJ70pBQa0vC18R5yK7zJavSwE',via:{mode:'car',path:['rental',[43.064,141.356],[43.08,141.37],[43.1,141.39],[43.115,141.41],'moere'],label:'렌트카 · 약 14km · 25–35분'}},
+ {id:'d3-3',at:'toriton',time:'11:00',icon:'meal',cat:'점심',name:'카이텐즈시 토리톤 에베츠점',ja:'回転寿司トリトン 江別店',desc:'11:00 오픈 시간에 도착해 줄 피하기. 저녁이 카이세키라 몇 접시만.',tags:[['11:00 오픈','red']],rows:[['영업','11:00–22:00 (타베로그)'],['결제','타베로그상 카드(VISA·Master·JCB·AMEX·Diners)·교통IC 가능, QR 불가'],['주소','江別市 高砂町25-3']],q:'回転寿司トリトン 江別店',pid:'ChIJFRtaZA0yC18RX0fQEgHyDyE',via:{mode:'car',path:['moere',[43.115,141.45],[43.108,141.49],[43.104,141.52],'toriton'],label:'렌트카 · 약 12km · 20–25분'}},
+ {id:'d3-4',at:'tsutaya',time:'12:15–14:15',icon:'sight',cat:'서점',name:'에베츠 츠타야 쇼텐',ja:'江別 蔦屋書店',desc:'주차 500대.',rows:[['주소','江別市 牧場町14-1']],q:'江別 蔦屋書店',pid:'ChIJWQhJYRgyC18RntSXjolZXjQ',via:{mode:'car',path:['toriton',[43.1095,141.542],'tsutaya'],label:'렌트카 · 1.2km · 2–3분'}},
+ {id:'d3-5',at:'rental',time:'~15:00–15:30',icon:'car',cat:'이동',name:'짐 내리고 · 주유 · 렌트카 반납',ja:'ENEOS 大通西11丁目 → ニッポンレンタカー',desc:'14:15 츠타야 출발 → 호텔에 짐 내림 → 호텔 옆 ENEOS 주유 → 픽업한 영업소에 반납. 여기서부터 사케 OK.',tags:[['19:00 마감','']],q:'ニッポンレンタカー 南1条西10丁目',pid:'ChIJV_zWhpApC18R52IwKjHkTXA',via:{mode:'car',path:['tsutaya',[43.095,141.51],[43.075,141.46],[43.062,141.4],[43.058,141.37],'hotel','rental'],label:'렌트카 · 약 23km · 40–50분 (추정)'}},
+ {id:'d3-6',at:'asahi',time:'~15:40–16:35',icon:'sight',cat:'전망',name:'아사히야마 기념공원',ja:'旭山記念公園',desc:'일몰 16:01. 해 질 녘부터 시내 야경까지 보고 언덕 아래 코마츠로.',tags:[['일몰 16:01','red']],rows:[['가는 길','반납 후 GO 앱 택시 · 약 4km · 약 10분'],['나올 때','언덕 위 공원이라 배차가 늦을 수 있어요 → 16:30쯤 GO 미리 호출']],q:'旭山記念公園',pid:'ChIJwctrBgLWCl8RJLccEEQJbJo',via:{mode:'taxi',path:['rental',[43.051,141.336],[43.045,141.327],'asahi'],label:'GO 택시 · 약 4km · 약 10분'}},
+ {id:'d3-7',at:'komatsu',time:'17:00',icon:'meal',cat:'저녁',name:'니혼료리 코마츠',ja:'日本料理こまつ',desc:'차 반납 후라 사케 OK. 귀가도 GO 앱 사전 배차.',tags:[['17:00 예약','red'],['서비스료 10%','']],rows:[['예약','一休.com レストラン(잇큐닷컴)'],['요금','서비스료 10% 별도'],['전화','011-303-6495'],['주소','中央区 円山西町8-4-26'],['플랜 B','鬼は外 福はうち(오니와소토 후쿠와우치) 011-520-1414 · Elm Garden(엘름 가든) 011-551-0707']],q:'日本料理こまつ 札幌',pid:'ChIJ-2wUiB3WCl8Rjsf0aFapVeQ',via:{mode:'taxi',path:['asahi',[43.0425,141.3115],'komatsu'],label:'GO 택시 · 직선 약 0.8km · 5분 안팎 (추정)'}}
+],side:[
+ {icon:'cup',time:'대안 · 11:00–17:00',name:'카페 모에루',ja:'Cafe Moeru',desc:'모에레누마를 더 보고 싶을 때. 유리 피라미드 도보 10분.',rows:[['결제','현금 대비']]},
+ {icon:'meal',time:'대안',name:'츠타야 쇼쿠노토 푸드파크',ja:'江別 蔦屋書店 食の棟',desc:'토리톤 줄이 길 때. 토리톤에서 차로 3분 · 약 120석.',rows:[['찾기','따로 검색 안 됨 → 구글에서 「江別 蔦屋書店」 · 현장 안내판 「食の棟」'],['주소','江別市 牧場町14-1 (츠타야 건물 안)']],q:'江別 蔦屋書店',pid:'ChIJWQhJYRgyC18RntSXjolZXjQ'}
+]},
+{date:'12.19',dow:'토',long:'12월 19일 토요일',title:'안녕, 삿포로',sub:'호텔 → 삿포로역 → 신치토세',start:'hotel',links:[['호텔 → 신치토세 · 지하철 + JR',U.d4]],stops:[
+ {id:'d4-1',at:'hotel',time:'07:40',icon:'house',cat:'출발',name:'호텔 출발',ja:'札幌プリンスホテル',desc:'西11丁目(니시주잇초메) → 大通(오도리) 환승 → 삿포로역.',q:'Sapporo Prince Hotel',pid:HOTEL_PID},
+ {id:'d4-2',at:'sst',time:'08:20',icon:'train',cat:'이동',name:'JR 쾌속 에어포트 탑승',ja:'札幌駅 · 快速エアポート',desc:'09:00 신치토세 도착.',q:'札幌駅',via:{mode:'sub',path:['hotel','n11','odori','sst'],label:'지하철 · 大通(오도리) 환승'}},
+ {id:'d4-3',at:'cts',time:'09:00',icon:'train',cat:'도착',name:'신치토세공항역 도착',ja:'新千歳空港駅',desc:'국내선 터미널 지하. 연결통로로 국제선 터미널.',q:'新千歳空港駅',via:{mode:'jr',path:'CH',label:'JR 쾌속 에어포트 · 약 40분'}},
+ {id:'d4-4',at:'intl',time:'11:00',icon:'plane',cat:'출발',name:'이륙',ja:'新千歳空港',desc:'다음 겨울에 또.',q:'新千歳空港 国際線ターミナル',takeoff:true,via:{mode:'walk',path:['cts','intl'],label:'연결통로 → 국제선 터미널'}}
+]}];
+const TODO=[
+ ['moliere','모리에르 예약','전화 · 12/17(목) 12:00 · 공원 뷰 좌석 요청'],
+ ['komatsu','코마츠 예약','一休.com レストラン(잇큐닷컴) · 12/18(금) 17:00'],
+ ['unamei','우나메이 예약','12/17(목) 17:00 · 011-612-5777'],
+ ['rental','렌트카 예약','ニッポンレンタカー 南1条西10丁目 (호텔 도보 3분) · 12/18 08:00 · 겨울 타이어'],
+ ['idp','국제운전면허증 발급','한국 면허증·여권과 함께 지참']];
+const SHOP1=[['LAWSON 南2西11 (로손)','호텔 맞은편','24시간','80m','리뷰상 호텔 건물 내 패밀리마트도 있음'],['まいばすけっと 南1西10 (마이바스켓토)','南1条西10丁目','7:00–23:00','300m · 5분','이온 계열 소형 슈퍼 · 빵·과일·도시락. 회는 기대 X'],['まいばすけっと 南2西8','南2条西8丁目','7:00–23:00','400m · 6분','위와 동일'],['マックスバリュ 山鼻店 (맛쿠스바류)','南10条西11丁目','9:00–24:00','1.2km · 18분','중형 · 2층 매장 · 도시락 평 좋음 · 야식용 최선'],['イオン札幌桑園店 (이온 소엔)','北8条西14丁目','8:00–23:00','2.1km · 택시','최대 규모 · 내부 Sushi no Komatsu Suisan(10:00–21:00): 회·카이센동·초밥, 특정 시간 초밥 반값 (리뷰)']];
+const SHOP2=[['ダイイチ すすきの店 (다이이치)','COCONO SUSUKINO B2F (南4西4)','10:00–21:00','12/16 하나마루','하나마루(B1F)와 같은 건물 → 대기 중 또는 식후 장보기 · 신선식품·도시락 평 좋음'],['円山うおいち (마루야마 우오이치)','大通西23丁目','10:00–20:00 · 수 휴무','12/17 마루야마','해산물 테이크아웃 · 초밥 네타 크고 저렴 (리뷰) · 우나메이 인근'],['札幌フードセンター 円山店','大通西23丁目 円山ビル','24시간','12/17','이온 홋카이도 계열 · 구색 제한·신선도 편차 (리뷰)'],['Uoichi Market (우오이치 마켓)','南7条西8丁目','9:00–19:00','스스키노 쪽','회·초밥·성게·게 · 저녁에 남은 초밥 30% 할인 (리뷰)'],['ディナーベル すすきの南7条店 (디나베루)','南7条西6丁目','24시간','스스키노 쪽','아크스 계열(東光ストア) 중형'],['MEGAドン・キホーテ 札幌狸小路本店','南3条西4丁目','24시간','—','과자·술·면세 · 프린스에서 1km']];
+
+/* ---------- geography (km, y down) ---------- */
+const KX=81.41,KY=111.2,LA0=43,LO0=141.4;
+const K=a=>[(a[1]-LO0)*KX,(LA0-a[0])*KY];
+const PK={};for(const k in P)PK[k]=K(P[k]);
+const pt=a=>typeof a==='string'?PK[a]:K(a);
+const KL=l=>l.map(K);
+const TH=12*Math.PI/180,E=[Math.cos(TH),-Math.sin(TH)],N=[-Math.sin(TH),-Math.cos(TH)],PU=.1296,PV=.145;
+const W2=K([43.06086,141.35436]),O=[W2[0]+1.5*PU*E[0],W2[1]+1.5*PU*E[1]];
+const gp=(u,v)=>[O[0]+u*PU*E[0]+v*PV*N[0],O[1]+u*PU*E[1]+v*PV*N[1]];
+const tg=p=>{const dx=p[0]-O[0],dy=p[1]-O[1];return[(dx*E[0]+dy*E[1])/PU,(dx*N[0]+dy*N[1])/PV]};
+const dst=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+const plen=ps=>{let s=0;for(let i=1;i<ps.length;i++)s+=dst(ps[i-1],ps[i]);return s};
+const SEA=KL([[43.2,140.95],[43.19,141.02],[43.165,141.1],[43.152,141.17],[43.158,141.23],[43.178,141.28],[43.205,141.315],[43.235,141.34],[43.268,141.362],[43.3,141.375],[43.36,141.395],[43.45,141.415],[43.8,141.42],[43.8,140.6],[43.25,140.6]]);
+const FOREST=KL([[43.16,140.98],[43.13,141.12],[43.11,141.2],[43.09,141.26],[43.075,141.285],[43.062,141.299],[43.05,141.301],[43.043,141.311],[43.036,141.321],[43.025,141.336],[43.01,141.343],[42.985,141.343],[42.96,141.332],[42.93,141.36],[42.9,141.4],[42.85,141.45],[42.8,141.5],[42.74,141.56],[42.4,141.56],[42.4,140.6],[43.16,140.6]]);
+const NOPPORO=KL([[43.085,141.49],[43.078,141.515],[43.07,141.545],[43.055,141.56],[43.04,141.55],[43.035,141.52],[43.045,141.495],[43.065,141.48]]);
+const URBAN=[KL([[43.135,141.28],[43.125,141.33],[43.14,141.39],[43.115,141.4],[43.1,141.46],[43.075,141.5],[43.045,141.49],[43.01,141.46],[42.985,141.41],[42.975,141.36],[43,141.345],[43.03,141.333],[43.048,141.31],[43.065,141.295],[43.09,141.26],[43.12,141.235]]),{c:K([43.105,141.548]),r:1.8},{c:K([43.085,141.515]),r:.9},{c:K([42.98,141.565]),r:1.4},{c:K([42.885,141.585]),r:1.6},{c:K([42.825,141.655]),r:2},{c:K([43.19,141]),r:1.8},{c:K([43.17,141.32]),r:1.2}];
+const ISHIKARI=KL([[43.268,141.362],[43.255,141.39],[43.235,141.41],[43.21,141.435],[43.185,141.465],[43.165,141.49],[43.14,141.51],[43.128,141.535],[43.118,141.56],[43.105,141.585],[43.085,141.615],[43.055,141.645],[43.02,141.68],[42.98,141.72],[42.9,141.8]]);
+const TOYO=KL([[42.9,141.28],[42.94,141.31],[42.97,141.335],[43,141.352],[43.03,141.358],[43.045,141.364],[43.058,141.371],[43.072,141.381],[43.09,141.395],[43.105,141.42],[43.112,141.447],[43.13,141.47],[43.15,141.485],[43.165,141.49]]);
+const RAIL={ch:KL([[43.0686,141.3508],[43.0655,141.364],[43.06,141.38],[43.049,141.403],[43.043,141.44],[43.0386,141.4728],[43.015,141.51],[42.979,141.563],[42.93,141.579],[42.885,141.587],[42.854,141.61],[42.8285,141.6522],[42.8164,141.6635],[42.8,141.676],[42.7873,141.6812]]),
+ east:KL([[43.049,141.403],[43.057,141.445],[43.07,141.475],[43.0815,141.506],[43.0884,141.5195],[43.1,141.5406],[43.1083,141.5553],[43.125,141.59],[43.15,141.64],[43.2,141.72]]),
+ west:KL([[43.0686,141.3508],[43.0698,141.3332],[43.076,141.317],[43.082,141.306],[43.1,141.27],[43.125,141.235],[43.152,141.18],[43.17,141.1],[43.197,141]])};
+const TOZAI=KL([[43.06044,141.31473],[43.0557,141.31908],[43.0573,141.331],[43.05854,141.34039],[43.0605,141.352],[43.0622,141.362],[43.066,141.378]]);
+const NAMBOKU=KL([[43.09,141.3415],[43.0686,141.3508],[43.0605,141.352],[43.05572,141.35331],[43.0505,141.354],[43.04,141.3575],[43.03,141.36]]);
+const RUNWAYS=[KL([[42.762,141.6895],[42.789,141.689]]),KL([[42.76,141.6975],[42.787,141.697]])];
+const MOERE=K([43.1228,141.4255]);
+const LBL=[['이시카리만',[43.235,141.2],0,45,13,'#6f8fb5'],['삿포로',[43.098,141.405],0,40,15,'#5a6378'],['오타루',[43.17,141.0],0,40,12],['에베츠',[43.083,141.578],0,110,12],['기타히로시마',[42.978,141.6],0,60,12],['에니와',[42.885,141.628],0,60,12],['치토세',[42.83,141.7],0,60,12],['이시카리강',[43.205,141.478],0,70,12,'#6f8fb5'],['도요히라강',[43.088,141.42],25,400,12,'#6f8fb5'],['모에레누마 공원',[43.138,141.425],20,500,12],['삿포로역',[43.0712,141.3508],150,1e9,12],['오도리 공원',[43.0618,141.3442],150,1e9,12],['스스키노',[43.0532,141.3548],150,1e9,12],['나카지마 공원',[43.0438,141.3545],150,1e9,12],['마루야마',[43.0492,141.2995],150,1e9,12],['모이와산',[43.0245,141.3225],60,1e9,12],['신치토세공항',[42.772,141.66],0,400,12]].map(a=>({t:a[0],p:K(a[1]),lo:a[2],hi:a[3],f:a[4],c:a[5]||'#8a93a6'}));
+
+/* legs */
+function chaikin(p,n){for(let k=0;k<n;k++){const r=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];r.push([.75*a[0]+.25*b[0],.75*a[1]+.25*b[1]],[.25*a[0]+.75*b[0],.25*a[1]+.75*b[1]])}r.push(p[p.length-1]);p=r}return p}
+function arc(a,b,k=.22){const dx=b[0]-a[0],dy=b[1]-a[1],c=[(a[0]+b[0])/2-dy*k,(a[1]+b[1])/2+dx*k],r=[];for(let i=0;i<=24;i++){const t=i/24;r.push([(1-t)**2*a[0]+2*(1-t)*t*c[0]+t*t*b[0],(1-t)**2*a[1]+2*(1-t)*t*c[1]+t*t*b[1]])}return r}
+function walkPath(a,b){if(a[1]>0||b[1]>0)return[a,b];const A=tg(a),B=tg(b);return[a,gp(B[0],A[1]),b]}
+function cumOf(pts){const c=[0];for(let j=1;j<pts.length;j++)c.push(c[j-1]+dst(pts[j-1],pts[j]));return c}
+function mkLeg(d,i){const day=DAYS[d],s=day.stops[i],v=s.via;if(!v)return null;
+ const from=i?day.stops[i-1].at:day.start;let pts;
+ if(v.path==='CH')pts=RAIL.ch;else if(v.path==='CH_R')pts=RAIL.ch.slice().reverse();else if(v.path)pts=v.path.map(pt);else pts=[pt(from),pt(s.at)];
+ if(v.mode==='walk'&&!v.path)pts=walkPath(pts[0],pts[1]);
+ if(v.mode==='plane')pts=arc(pts[0],pts[pts.length-1]);
+ if(v.mode==='car'||v.mode==='taxi')pts=chaikin(pts,3);
+ let label=v.label;if(!label){const L=plen(pts),m=Math.round(L*20)*50;label=`도보 ${m<1000?m+'m':L.toFixed(1)+'km'} · 약 ${Math.max(1,Math.round(L*1000/65))}분`}
+ return{pts,cum:cumOf(pts),mode:v.mode,label}}
+const LEGS=DAYS.map((d,di)=>d.stops.map((s,i)=>mkLeg(di,i)));
+const TAKEOFF=(()=>{const pts=arc(pt('intl'),pt('away'));return{pts,cum:cumOf(pts),mode:'plane'}})();
+function along(L,f){const T=L.cum[L.cum.length-1]*f;let j=1;while(j<L.cum.length-1&&L.cum[j]<T)j++;const a=L.pts[j-1],b=L.pts[j],seg=(L.cum[j]-L.cum[j-1])||1,t=clamp((T-L.cum[j-1])/seg,0,1);return{p:[lerp(a[0],b[0],t),lerp(a[1],b[1],t)],j}}
+function prefix(L,f){const r=along(L,f);return L.pts.slice(0,r.j).concat([r.p])}
+const MODE_ICO={walk:'walk',sub:'sub',jr:'train',car:'car',taxi:'taxi',plane:'plane'};
+
+/* ---------- state ---------- */
+const st={d:0,i:-1,auto:false};let gone=true,mv=null,autoT=0,chipT=0,started=false;
+const store={todo:{},done:{}};
+function pick(o){const r={};if(o&&typeof o==='object')for(const k in o)if(o[k]===true&&/^[\w-]{1,24}$/.test(k))r[k]=true;return r}
+try{const j=JSON.parse(localStorage.getItem('spr26-c')||'{}');store.todo=pick(j.todo);store.done=pick(j.done)}catch(e){}
+try{const j=JSON.parse(localStorage.getItem('spr26-pos2')||'{}');if(j.d>=0&&j.d<4){st.d=j.d;st.i=clamp(j.i|0,-1,DAYS[j.d].stops.length-1)}started=!!j.started}catch(e){}
+function savePos(){try{localStorage.setItem('spr26-pos2',JSON.stringify({d:st.d,i:st.i,started}))}catch(e){}}
+const today=new Date(),t0=new Date(today.getFullYear(),today.getMonth(),today.getDate()),dd=Math.round((new Date(2026,11,16)-t0)/864e5);
+if(dd<=0&&dd>=-3&&st.d!==-dd){st.d=-dd;st.i=-1}
+gone=st.i<0&&!DAYS[st.d].start;
+
+/* ---------- local save ---------- */
+let mOpen=null,lastFocus=null,dirty=false;const live=false,syncMsg='이 기기에만 저장돼요 · 둘이 같이 쓰는 체크리스트는 Claude 페이지 버전에 있어요';
+function persist(){try{localStorage.setItem('spr26-c',JSON.stringify(store))}catch(e){}}
+function paintSync(){const el=document.getElementById('sync');if(el){el.className='sync';el.lastChild.textContent=syncMsg}}
+
+/* ---------- map: Leaflet + CARTO Voyager (OpenStreetMap data) ---------- */
+const LLk=q=>L.latLng(LA0-q[1]/KY,q[0]/KX+LO0);
+const LL=k=>LLk(pt(k));
+const wrap=$('#mapwrap');
+const map=L.map('map',{zoomControl:false,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:90}).setView([43.06,141.35],12);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:20,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(map);
+map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+L.control.scale({imperial:false,position:'topleft'}).addTo(map);
+const routeLayer=L.layerGroup().addTo(map),markLayer=L.layerGroup().addTo(map);
+const divI=(html,cls,size,anchor)=>L.divIcon({html,className:cls,iconSize:size||[0,0],iconAnchor:anchor||[0,0]});
+let free=false,progCase=null,progLine=null;
+const hotelM=L.marker(LL('hotel'),{icon:divI('<span>H</span>','hotelm',[22,22],[11,11]),keyboard:false,interactive:false,zIndexOffset:-200}).addTo(map);
+const hereM=L.marker(LL('hotel'),{icon:divI('<i></i><i></i>','herem'),interactive:false,keyboard:false,zIndexOffset:-100});
+const tagM=L.marker(LL('hotel'),{icon:divI('','tagm'),interactive:false,keyboard:false,zIndexOffset:2000});
+const moverM=L.marker(LL('hotel'),{icon:divI('','moverm'),interactive:false,keyboard:false,zIndexOffset:3000});
+function cumLL(ll){const c=[0];for(let j=1;j<ll.length;j++)c.push(c[j-1]+ll[j-1].distanceTo(ll[j]));return c}
+function alongLL(G,f){const T=G.cum[G.cum.length-1]*f;let j=1;while(j<G.cum.length-1&&G.cum[j]<T)j++;const a=G.ll[j-1],b=G.ll[j],seg=(G.cum[j]-G.cum[j-1])||1,t=clamp((T-G.cum[j-1])/seg,0,1);return{p:L.latLng(lerp(a.lat,b.lat,t),lerp(a.lng,b.lng,t)),j}}
+function prefixLL(G,f){const r=alongLL(G,f);return G.ll.slice(0,r.j).concat([r.p])}
+function geom(d,i){const day=DAYS[d],s=day.stops[i],v=s.via;if(!v)return null;const from=i?day.stops[i-1].at:day.start;let pts;
+ if(v.mode==='plane'){const p=v.path.map(pt);pts=arc(p[0],p[p.length-1],.22)}
+ else if(v.mode==='jr'){const a=pt(v.path==='CH'?'sst':'cts'),b=pt(v.path==='CH'?'cts':'sst');pts=arc(a,b,.07)}
+ else if(v.path)pts=v.path.filter(k=>v.mode==='sub'||typeof k==='string').map(pt);
+ else pts=[pt(from),pt(s.at)];
+ const ll=pts.map(LLk);return{ll,cum:cumLL(ll),mode:v.mode,label:LEGS[d][i].label}}
+const GEO=DAYS.map((d,di)=>d.stops.map((s,i)=>geom(di,i)));
+const TK=(()=>{const ll=arc(pt('intl'),pt('away'),.22).map(LLk);return{ll,cum:cumLL(ll),mode:'plane'}})();
+const dotted=ll=>L.polyline(ll,{color:'#4f5872',weight:3.5,opacity:.7,dashArray:'1 9',lineCap:'round',interactive:false}).addTo(routeLayer);
+const solid=ll=>{L.polyline(ll,{color:'#fff',weight:9,opacity:.95,interactive:false}).addTo(routeLayer);L.polyline(ll,{color:'#e23a4b',weight:5,interactive:false}).addTo(routeLayer)};
+const flight=ll=>L.polyline(ll,{color:'#e23a4b',weight:3,dashArray:'2 9',lineCap:'round',interactive:false}).addTo(routeLayer);
+function renderRoutes(){routeLayer.clearLayers();progCase=progLine=null;
+ GEO[st.d].forEach((g,i)=>{if(!g)return;const moving=mv&&mv.kind==='move'&&mv.i===i,donep=i<=st.i&&!(mv&&mv.kind==='move'&&mv.i<i);
+  if(moving){dotted(g.ll);progCase=L.polyline([g.ll[0]],{color:'#fff',weight:9,opacity:.95,interactive:false}).addTo(routeLayer);progLine=L.polyline([g.ll[0]],{color:'#e23a4b',weight:5,interactive:false}).addTo(routeLayer)}
+  else if(donep)g.mode==='plane'?flight(g.ll):solid(g.ll);
+  else dotted(g.ll)})}
+function renderMarks(){markLayer.clearLayers();const D=DAYS[st.d];
+ const near=D.stops.some(x=>dst(pt(x.at),PK.hotel)<.35);hotelM.setIcon(divI('<span>H</span>','hotelm',[22,22],near?[39,11]:[11,11]));
+ (D.side||[]).forEach((s,i)=>{if(!s.at)return;L.marker(LL(s.at),{icon:divI('<i></i>','diam',[14,14],[7,7]),keyboard:false,title:s.name}).on('click',()=>{const el=document.querySelector(`[data-side="${i}"]`);el&&el.scrollIntoView({behavior:RM?'auto':'smooth',block:'center'})}).addTo(markLayer)});
+ D.stops.forEach((s,i)=>{const done=!!store.done[s.id],cur=i===st.i&&!mv,cls=done?'done':i<=st.i?'reached':'todo';
+  L.marker(LL(s.at),{icon:divI(done?icon('check'):String(i+1),'pin '+cls+(cur?' cur':''),cur?[32,32]:[26,26],cur?[16,16]:[13,13]),title:s.name,zIndexOffset:cur?1000:i}).on('click',()=>jump(i)).addTo(markLayer)});
+ updateHere()}
+function updateHere(){const c=(!mv&&!gone)?curPos():null;
+ if(!c){map.removeLayer(hereM);map.removeLayer(tagM);return}
+ const ll=LLk(c),stp=st.i>=0?DAYS[st.d].stops[st.i]:null;hereM.setLatLng(ll).addTo(map);
+ tagM.setIcon(divI(`<div class="ntag">${stp?`<small>${esc(stp.time)} · ${esc(stp.cat)}</small><b>${esc(stp.name)}</b>`:'<small>출발</small><b>삿포로 프린스 호텔</b>'}</div>`,'tagm'));tagM.setLatLng(ll).addTo(map)}
+function renderAll(){renderRoutes();renderMarks()}
+const PADS=()=>wrap.clientWidth<520?{tl:[30,96],br:[56,96]}:{tl:[70,110],br:[80,112]};
+function fitLL(lls,anim,maxZ){free=false;const b=L.latLngBounds(lls),p=PADS(),o={paddingTopLeft:p.tl,paddingBottomRight:p.br,maxZoom:maxZ||16.5};
+ if(anim&&!RM)map.flyToBounds(b,{...o,duration:.8});else map.fitBounds(b,{...o,animate:false})}
+function dayLL(d){const D=DAYS[d],r=D.stops.map(s=>LL(s.at));if(D.start)r.push(LL(D.start));return r}
+function fitDay(anim){fitLL(dayLL(st.d),anim,15)}
+function curPos(){if(st.i>=0)return pt(DAYS[st.d].stops[st.i].at);const s=DAYS[st.d].start;return s?pt(s):null}
+function refit(){if(st.i<0){fitDay(false);return}const g=GEO[st.d][st.i],p=LL(DAYS[st.d].stops[st.i].at);fitLL(g&&g.mode!=='plane'?g.ll.concat([p]):[p],false)}
+function ensureVisible(ll){const p=PADS();map.panInside(ll,{paddingTopLeft:[p.tl[0],p.tl[1]+60],paddingBottomRight:p.br,animate:!RM})}
+
+/* ---------- movement ---------- */
+function showChip(g){const c=$('#chip');clearTimeout(chipT);c.innerHTML=icon(MODE_ICO[g.mode])+esc(g.label);c.hidden=false}
+function hideChip(ms){clearTimeout(chipT);chipT=setTimeout(()=>{$('#chip').hidden=true},ms)}
+function setMover(mode){moverM.setIcon(divI(`<div class="mvb">${icon(MODE_ICO[mode])}</div>`,'moverm'))}
+function startMove(i){const g=GEO[st.d][i];clearTimeout(autoT);
+ if(!g||RM){const p=LL(DAYS[st.d].stops[i].at);fitLL(g&&g.mode!=='plane'?g.ll.concat([p]):[p],false);arrived(i);return}
+ fitLL(g.ll,true);gone=false;setMover(g.mode);
+ mv={i,g,kind:'move',t0:performance.now()+900,d:clamp(1500+g.cum[g.cum.length-1]/1000*55,1800,3400),p:0};showChip(g);syncUI();renderAll()}
+function finish(){const m=mv;mv=null;map.removeLayer(moverM);if(m.kind==='takeoff'){gone=true;st.auto=false;syncUI();renderAll();return}arrived(m.i)}
+function arrived(i){mv=null;map.removeLayer(moverM);st.i=i;gone=false;syncUI();renderAll();scrollCard(i);savePos();hideChip(1200);const s=DAYS[st.d].stops[i];
+ if(s.takeoff){if(RM){gone=true;st.auto=false;syncUI();renderAll();return}setMover('plane');mv={i,kind:'takeoff',t0:performance.now()+900,d:2600,p:0};fitLL(TK.ll,true,12);syncUI();renderAll();return}
+ const g=GEO[st.d][i];if(g&&g.mode==='plane'){const nx=DAYS[st.d].stops[i+1];fitLL(nx?[LL(s.at),LL(nx.at)]:[LL(s.at)],true,16)}else ensureVisible(LL(s.at));
+ if(st.auto)autoT=setTimeout(go,2000)}
+function setDay(d,keepAuto){clearTimeout(autoT);mv=null;map.removeLayer(moverM);if(!keepAuto)st.auto=false;st.d=d;st.i=-1;gone=!DAYS[d].start;renderDay();syncUI();renderAll();fitDay(true);$('#sheet').scrollTop=0;$('#chip').hidden=true;savePos()}
+function jump(i){clearTimeout(autoT);mv=null;map.removeLayer(moverM);st.i=i;gone=i<0&&!DAYS[st.d].start;$('#chip').hidden=true;
+ if(i<0)fitDay(true);else{const g=GEO[st.d][i],p=LL(DAYS[st.d].stops[i].at);fitLL(g&&g.mode!=='plane'?g.ll.concat([p]):[p],true)}
+ syncUI();renderAll();if(i>=0)scrollCard(i);savePos()}
+function go(){clearTimeout(autoT);if(mv){mv.p=1;finish();return}
+ const n=DAYS[st.d].stops.length;
+ if(st.i<n-1)startMove(st.i+1);
+ else if(st.d<3){setDay(st.d+1,true);if(st.auto)autoT=setTimeout(go,1600)}
+ else{st.auto=false;setDay(0)}}
+function prev(){clearTimeout(autoT);if(mv){const k=mv.kind;mv=null;map.removeLayer(moverM);if(k==='takeoff')gone=false;$('#chip').hidden=true;syncUI();renderAll();return}
+ if(st.i>=0)jump(st.i-1);else if(st.d>0){setDay(st.d-1);jump(DAYS[st.d].stops.length-1)}}
+function frame(now){if(mv){const t=(now-mv.t0)/mv.d;if(t>=0){mv.p=Math.min(1,t);const G=mv.kind==='takeoff'?TK:mv.g,f=ease(mv.p);moverM.setLatLng(alongLL(G,f).p);if(!map.hasLayer(moverM))moverM.addTo(map);if(progLine){const pr=prefixLL(G,f);progCase.setLatLngs(pr);progLine.setLatLngs(pr)}if(t>=1)finish()}}requestAnimationFrame(frame)}
+
+/* ---------- input ---------- */
+map.on('dragstart',()=>{free=true});
+map.getContainer().addEventListener('wheel',()=>{free=true},{passive:true});
+map.getContainer().addEventListener('touchstart',e=>{if(e.touches.length>1)free=true},{passive:true});
+$('#zin').innerHTML=icon('plus');$('#zout').innerHTML=icon('minus');$('#zfit').innerHTML=icon('fit');$('#mClose').innerHTML=icon('x');$('#bPrev').innerHTML=icon('prev');
+$('#zin').onclick=()=>{free=true;map.zoomIn(.75)};$('#zout').onclick=()=>{free=true;map.zoomOut(.75)};$('#zfit').onclick=()=>fitDay(true);
+$('#bGo').onclick=go;$('#bPrev').onclick=prev;
+$('#bAuto').onclick=()=>{st.auto=!st.auto;syncUI();if(st.auto&&!mv)go();else clearTimeout(autoT)};
+$('#tabs').onclick=e=>{const b=e.target.closest('.day');if(b&&+b.dataset.d!==st.d)setDay(+b.dataset.d)};
+$('#log').onclick=e=>{const c=e.target.closest('.chk');if(c){const id=c.dataset.id;if(store.done[id])delete store.done[id];else store.done[id]=true;syncUI();renderMarks();persist();return}
+ if(e.target.closest('a'))return;const n=e.target.closest('[data-i]');if(n)jump(+n.dataset.i)};
+$('#side').onclick=e=>{if(e.target.closest('a'))return;const c=e.target.closest('[data-side]');if(!c)return;const s=DAYS[st.d].side[+c.dataset.side];if(s&&s.at){const cp=curPos();fitLL([LL(s.at),cp?LLk(cp):LL(s.at)],true)}};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&mOpen){closeM();return}if(mOpen||!$('#cover').hidden||/INPUT|TEXTAREA/.test(e.target.tagName))return;
+ if(e.key==='ArrowRight'){e.preventDefault();go()}else if(e.key==='ArrowLeft'){e.preventDefault();prev()}});
+new ResizeObserver(()=>{map.invalidateSize({pan:false});if(!free&&!mv)refit()}).observe(wrap);
+
+/* ---------- itinerary column ---------- */
+const gm=s=>`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.q)}${s.pid?'&query_place_id='+s.pid:''}`;
+const dlH=r=>r?`<dl class="dl">${r.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:'';
+const tagsH=t=>t?`<div class="tags">${t.map(([x,k])=>`<span class="tag ${k}">${esc(x)}</span>`).join('')}</div>`:'';
+const timeH=t=>{const m=t.split('–');return `<b>${esc(m[0])}</b>${m[1]?`<small>– ${esc(m[1])}</small>`:''}`};
+function renderTabs(){$('#tabs').innerHTML=DAYS.map((d,i)=>`<button class="day" role="tab" id="tab-${i}" data-d="${i}" aria-selected="${i===st.d}"><small>DAY ${i+1}</small><b>${d.date} ${d.dow}</b></button>`).join('')}
+function renderDay(){const d=DAYS[st.d];
+ $('#dLab').textContent=`DAY ${st.d+1} · ${d.long}`;$('#dTitle').textContent=d.title;$('#dSub').textContent=d.sub;
+ $('#dLinks').innerHTML=d.links.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${icon('pin')}${esc(t)}</a>`).join('');
+ $('#dProg').style.gridTemplateColumns=`repeat(${d.stops.length},minmax(0,1fr))`;$('#dProg').innerHTML=d.stops.map(()=>'<i></i>').join('');
+ $('#log').innerHTML=d.stops.map((s,i)=>{const L=LEGS[st.d][i];
+  return (L?`<li class="leg" aria-hidden="true"><div></div><div class="rail"></div><div class="lg">${icon(MODE_ICO[L.mode])}${esc(L.label)}</div></li>`:'')+
+  `<li class="it" data-i="${i}"><div class="tm">${timeH(s.time)}</div><div class="rail"><button class="node" data-i="${i}" aria-label="${i+1}번 위치로 이동"></button></div>
+  <div class="ct" data-i="${i}"><p class="cat">${icon(s.icon)}${esc(s.cat)}</p><h3>${esc(s.name)}</h3><p class="ja">${esc(s.ja)}</p>${s.desc?`<p class="desc">${esc(s.desc)}</p>`:''}${tagsH(s.tags)}${dlH(s.rows)}
+  <div class="act"><a class="lk" href="${esc(gm(s))}" target="_blank" rel="noopener">${icon('pin')}구글 지도에서 보기</a><button class="chk" data-id="${s.id}" aria-pressed="false"></button></div></div></li>`}).join('');
+ const sd=d.side||[];
+ $('#side').innerHTML=sd.length?`<h4><span class="dia"></span>여유가 되면 · 대안</h4><div class="sg">${sd.map((s,i)=>`<div class="sc${s.at?' map':''}" data-side="${i}"><p class="cat">${icon(s.icon)}${esc(s.time)}</p><h3>${esc(s.name)}</h3>${s.ja?`<p class="ja">${esc(s.ja)}</p>`:''}<p class="desc">${esc(s.desc)}</p>${dlH(s.rows)}${s.q?`<div class="act"><a class="lk" href="${esc(gm(s))}" target="_blank" rel="noopener">${icon('pin')}구글 지도에서 보기</a></div>`:''}</div>`).join('')}</div>`:'';
+}
+function syncUI(){const d=DAYS[st.d],n=d.stops.length;let dn=0;
+ document.querySelectorAll('#tabs .day').forEach((b,i)=>b.setAttribute('aria-selected',i===st.d));
+ document.querySelectorAll('#log .it').forEach(li=>{const i=+li.dataset.i,s=d.stops[i],done=!!store.done[s.id];if(done)dn++;
+  li.classList.toggle('cur',i===st.i);li.classList.toggle('past',i<st.i);li.classList.toggle('done',done);
+  li.querySelector('.node').innerHTML=done?icon('check'):i+1;
+  const c=li.querySelector('.chk');c.setAttribute('aria-pressed',done);c.innerHTML=done?icon('check')+'완료함':'완료 표시'});
+ $('#dDone').textContent=`${dn} / ${n} 완료`;
+ document.querySelectorAll('#dProg i').forEach((el,i)=>{el.className=(store.done[d.stops[i].id]?'on':'')+(i===st.i?' now':'')});
+ const tn=TODO.filter(t=>store.todo[t[0]]).length;
+ $('#bTodo').innerHTML=`${icon('list')}<span class="lb">예약</span><b>${tn}/${TODO.length}</b>`;
+ $('#bTodo2').innerHTML=tn<TODO.length?`예약 체크리스트 <b>${TODO.length-tn}개 남음</b>`:'예약 체크리스트 · 모두 완료';
+ const last=st.i>=n-1;let sm,bg,ic='arrow';
+ if(mv){sm='건너뛰기';bg=mv.kind==='takeoff'?'이륙':d.stops[mv.i].name;ic='ff'}
+ else if(st.i<0){sm='출발';bg=d.stops[0].name}
+ else if(!last){sm='다음';bg=d.stops[st.i+1].name}
+ else if(st.d<3){sm='다음 날';bg=`DAY ${st.d+2} · ${DAYS[st.d+1].title}`}
+ else{sm='여정 끝';bg='처음부터 다시 보기'}
+ $('#bGo').innerHTML=`<span><small>${sm}</small><b>${esc(bg)}</b></span>${icon(ic)}`;
+ $('#bPrev').disabled=st.d===0&&st.i<0&&!mv;
+ $('#bAuto').setAttribute('aria-pressed',st.auto);$('#bAuto').innerHTML=icon(st.auto?'pause':'play');$('#bAuto').setAttribute('aria-label',st.auto?'자동 진행 멈춤':'자동 진행');
+}
+function scrollCard(i){const li=document.querySelector(`#log .it[data-i="${i}"]`),sh=$('#sheet');if(!li)return;
+ sh.scrollTo({top:Math.max(0,li.offsetTop-$('#dhead').offsetHeight-56),behavior:RM?'auto':'smooth'})}
+
+/* ---------- sheets ---------- */
+function openM(kind){lastFocus=document.activeElement;mOpen=kind;$('#modal').hidden=false;if(kind==='todo')renderTodo();else renderNotes();$('#mClose').focus()}
+function closeM(){mOpen=null;$('#modal').hidden=true;if(lastFocus&&lastFocus.focus)lastFocus.focus()}
+$('#mClose').onclick=closeM;$('#modal').onclick=e=>{if(e.target.id==='modal')closeM()};
+function renderTodo(){$('#mTitle').textContent='예약 체크리스트';
+ $('#mBody').innerHTML=`<p class="sync" id="sync"><i></i><span></span></p><ul class="todo">${TODO.map(([id,t,s])=>`<li><label><input type="checkbox" id="todo-${id}" data-id="${id}"${store.todo[id]?' checked':''}><div><b>${esc(t)}</b><span>${esc(s)}</span></div></label></li>`).join('')}</ul><p class="src">노션 「할 일」 5개. 체크하면 상단 예약 카운트에 바로 반영돼요.</p>`;paintSync();
+ $('#mBody').querySelectorAll('input').forEach(inp=>inp.onchange=()=>{const id=inp.dataset.id;if(inp.checked)store.todo[id]=true;else delete store.todo[id];syncUI();persist()})}
+const tbl=(head,rows)=>`<div class="tw"><table class="stack"><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td data-l="${head[i]}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+function renderNotes(){$('#mTitle').textContent='여행 노트';
+ $('#mBody').innerHTML=`<h3>결제</h3><ul><li><b>카드</b> 모리에르 · 코마츠(저녁) · 하나마루 · 에비소바 · 츠타야 (일부 추정)</li><li><b>현금</b> 우나메이 2인 ¥8,000–12,000 · Cafe Moeru(대안) · 택시</li><li><b>토리톤</b> 노션엔 미확인 → 타베로그상 카드·교통IC 가능, QR 불가</li><li><b>준비</b> 현금 ¥20,000–30,000</li></ul>
+ <h3>연락처</h3><ul><li>코마츠 <b>011-303-6495</b> · 우나메이 <b>011-612-5777</b></li><li>코마츠 실패 시 · 鬼は外 福はうち(오니와소토 후쿠와우치) <b>011-520-1414</b> / Elm Garden(엘름 가든) <b>011-551-0707</b></li></ul>
+ <h3>렌트카 (12/18)</h3><ul><li>좌측통행 · 눈길/빙판 주의 · 일몰 16:01 이후 어두워짐</li><li>픽업·반납 같은 영업소(호텔 도보 3분) · 15:30 전후 반납 → 아사히야마·코마츠는 택시라 저녁에 술 가능</li><li>기름은 가득 채워 반납하는 게 일반적 → 예약 조건 확인</li></ul>
+ <h3>주소 읽는 법</h3><p>南 미나미 · 北 키타 · 東 히가시 · 西 니시 · 条 조 · 丁目 초메 · 大通 오도리</p><p>예: 南2条西11丁目 = 미나미2조 니시11초메</p>
+ <h3>장보기 · 아침, 야식, 회</h3><p>프린스 도보권엔 디너벨·다이이치급 중형 슈퍼 없음 → 평소는 마이바스켓, 회·반찬은 동선상 들르기.</p>
+ <h4>프린스 주변</h4>${tbl(['상호','위치','영업','거리','메모'],SHOP1)}
+ <h4>동선상</h4>${tbl(['상호','위치','영업','언제','메모'],SHOP2)}
+ <p class="warn">12/16(수)은 円山うおいち(마루야마 우오이치) 휴무 → 마루야마 회는 12/17</p>
+ <p class="src">노션 「삿포로 2026.12.16–19 · 식사 & 일정」 기준. 영업 정보는 Google 지도·리뷰, 모리에르·토리톤은 타베로그로 보완(12/7). 지도는 좌표로 그린 일러스트라 실제 도로와 다를 수 있어요.</p>`}
+$('#bTodo').onclick=()=>openM('todo');$('#bTodo2').onclick=()=>openM('todo');$('#bNotes').innerHTML=icon('book')+'<span class="lb">노트</span>';$('#bNotes').onclick=()=>openM('notes');
+
+/* ---------- cover ---------- */
+function rnd(seed){let s=seed;return()=>(s=s*16807%2147483647)/2147483647}
+(function scene(){const R=rnd(3);let g='';
+ g+=`<defs><radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#cfe0ff" stop-opacity=".35"/><stop offset="1" stop-color="#cfe0ff" stop-opacity="0"/></radialGradient>
+ <linearGradient id="mf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a4a7c"/><stop offset="1" stop-color="#18325a"/></linearGradient>
+ <linearGradient id="mn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#173159"/><stop offset="1" stop-color="#10264a"/></linearGradient>
+ <linearGradient id="gs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef3fb"/><stop offset="1" stop-color="#cdd9ea"/></linearGradient>
+ <radialGradient id="cl" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
+ for(let i=0;i<55;i++)g+=`<circle cx="${(R()*1600).toFixed(0)}" cy="${(R()*520).toFixed(0)}" r="${(R()*.8+.3).toFixed(1)}" fill="#fff" opacity="${(R()*.3+.15).toFixed(2)}"/>`;
+ g+=`<circle cx="1330" cy="210" r="170" fill="url(#glow)"/><circle cx="1330" cy="210" r="42" fill="#f1f5ff"/>`;
+ g+=`<path d="M0 690 L90 640 L170 662 L300 575 L380 612 L470 560 L560 626 L650 598 L760 640 L880 585 L980 628 L1090 560 L1180 600 L1290 545 L1400 610 L1500 580 L1600 620 V1000 H0Z" fill="url(#mf)"/>`;
+ g+=`<path d="M300 575 L276 591 L292 589 L306 598 L318 588 L334 594 Z M470 560 L448 576 L464 574 L478 584 L490 572 Z M880 585 L860 599 L876 597 L890 606 L902 596 Z M1090 560 L1066 577 L1082 575 L1096 586 L1110 576 Z M1290 545 L1266 562 L1282 560 L1296 570 L1310 560 Z" fill="#dbe6f7" opacity=".55"/>`;
+ g+=`<path d="M0 760 C180 720 340 742 520 728 C700 714 820 744 1000 730 C1180 716 1360 742 1600 724 V1000 H0Z" fill="url(#mn)"/>`;
+ let x=300;while(x<1500){const w=18+R()*34,h=26+R()*78;g+=`<rect x="${x.toFixed(0)}" y="${(830-h).toFixed(0)}" width="${w.toFixed(0)}" height="${h.toFixed(0)}" fill="#0d2142"/>`;
+  for(let yy=830-h+8;yy<822;yy+=11)for(let xx=x+5;xx<x+w-5;xx+=9)if(R()<.38)g+=`<rect x="${xx.toFixed(0)}" y="${yy.toFixed(0)}" width="3" height="4" fill="${R()<.25?'#ffe3b3':'#cfe0ff'}" opacity="${(R()*.5+.35).toFixed(2)}"/>`;
+  x+=w+2+R()*6}
+ const tx=960,tb=832,tt=560;
+ g+=`<g stroke="#e6eefc" stroke-width="2.2" fill="none" stroke-linecap="round"><path d="M${tx-34} ${tb} L${tx-9} ${tt+60} M${tx+34} ${tb} L${tx+9} ${tt+60}"/>`;
+ for(let k=0;k<7;k++){const y1=tb-k*(tb-tt-60)/7,y2=tb-(k+1)*(tb-tt-60)/7,w1=34-k*25/7,w2=34-(k+1)*25/7;g+=`<path d="M${(tx-w1).toFixed(1)} ${y1.toFixed(1)} L${(tx+w2).toFixed(1)} ${y2.toFixed(1)} M${(tx+w1).toFixed(1)} ${y1.toFixed(1)} L${(tx-w2).toFixed(1)} ${y2.toFixed(1)}" stroke-width="1" opacity=".55"/>`}
+ g+=`</g><rect x="${tx-20}" y="${tt+36}" width="40" height="20" rx="3" fill="#0d2142" stroke="#e6eefc" stroke-width="2"/><rect x="${tx-15}" y="${tt+41}" width="30" height="10" rx="2" fill="#bcd4ff" opacity=".7"/>
+ <rect x="${tx-11}" y="${tt+62}" width="22" height="14" rx="2" fill="#f4f7ff"/><text x="${tx}" y="${tt+72.5}" font-family="IBM Plex Sans KR,sans-serif" font-size="9" font-weight="600" text-anchor="middle" fill="#0d2142">12:16</text>
+ <path d="M${tx} ${tt+36} V${tt-40}" stroke="#e6eefc" stroke-width="3"/><path d="M${tx-6} ${tt+36} L${tx} ${tt-10} L${tx+6} ${tt+36}" fill="none" stroke="#e6eefc" stroke-width="1.5"/>
+ <circle class="blink" cx="${tx}" cy="${tt-44}" r="4" fill="#ff5466"/><circle class="blink" cx="${tx}" cy="${tt-44}" r="12" fill="#ff5466" opacity=".25"/>`;
+ g+=`<path d="M0 840 C260 812 520 826 800 818 C1080 810 1340 830 1600 812 V1000 H0Z" fill="url(#gs)"/>`;
+ const tree=(cx,base,h)=>{let t='';for(let k=0;k<3;k++){const ty=base-h*.18-k*h*.24,w=h*(.42-k*.09);t+=`<path d="M${cx} ${(ty-h*.34).toFixed(1)} L${(cx+w).toFixed(1)} ${ty.toFixed(1)} L${(cx-w).toFixed(1)} ${ty.toFixed(1)}Z" fill="#0c2040"/><path d="M${cx} ${(ty-h*.34).toFixed(1)} L${(cx+w*.45).toFixed(1)} ${(ty-h*.18).toFixed(1)} L${(cx-w*.45).toFixed(1)} ${(ty-h*.18).toFixed(1)}Z" fill="#e9f0fb" opacity=".85"/>`}return t+`<rect x="${cx-3}" y="${(base-h*.18).toFixed(1)}" width="6" height="${(h*.18).toFixed(1)}" fill="#0c2040"/>`};
+ [[80,850,120],[170,846,90],[255,852,140],[1380,846,130],[1470,850,100],[1545,846,150]].forEach(a=>g+=tree(...a));
+ for(let k=0;k<9;k++){const fx=560+k*18,fy=878+(k%2?4:-4);g+=`<ellipse cx="${fx}" cy="${fy}" rx="4" ry="2" fill="#b9c8de"/>`}
+ const person=(cx,base,coat,hat)=>`<circle cx="${cx}" cy="${base-58}" r="8" fill="#f2d2bd"/><path d="M${cx-9} ${base-64} a9 8 0 0 1 18 0z" fill="${hat}"/><path d="M${cx-10} ${base-48} q10 -6 20 0 l3 30 h-26z" fill="${coat}"/><path d="M${cx-6} ${base-18} v16 M${cx+6} ${base-18} v16" stroke="#0c2040" stroke-width="5" stroke-linecap="round"/>`;
+ g+=person(724,882,'#1d3a6b','#e23a4b')+person(752,882,'#e23a4b','#f4f7ff')+`<path d="M733 856 q5 4 10 0" stroke="#f2d2bd" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+ $('#scn').innerHTML=g})();
+const sn=$('#snow'),sx=sn.getContext('2d');let flakes=[],snowOn=false,sw=0,sh=0;
+function sizeSnow(){const D=Math.min(2,devicePixelRatio||1);sw=innerWidth;sh=innerHeight;sn.width=sw*D;sn.height=sh*D;sx.setTransform(D,0,0,D,0,0);const R=rnd(11),n=Math.round(sw*sh/5200);flakes=[];for(let i=0;i<n;i++)flakes.push({x:R()*sw,y:R()*sh,r:R()*1.9+.5,v:R()*.45+.2,a:R()*.55+.3,ph:R()*6})}
+function snow(now){if(!snowOn)return;if(sw!==innerWidth||sh!==innerHeight)sizeSnow();sx.clearRect(0,0,sw,sh);for(const f of flakes){if(!RM){f.y+=f.v*(1+f.r*.35);f.x+=Math.sin(now*.0009+f.ph)*.3;if(f.y>sh+4){f.y=-4;f.x=Math.random()*sw}}sx.globalAlpha=f.a;sx.beginPath();sx.arc(f.x,f.y,f.r,0,7);sx.fillStyle='#fff';sx.fill()}sx.globalAlpha=1;if(!RM)requestAnimationFrame(snow)}
+function showCover(on){$('#cover').hidden=!on;if(on){snowOn=true;sizeSnow();requestAnimationFrame(snow)}else{snowOn=false;setTimeout(()=>{map.invalidateSize({pan:false});if(!free)refit()},30)}}
+const nStops=DAYS.reduce((a,d)=>a+d.stops.length,0),nMeals=DAYS.reduce((a,d)=>a+d.stops.filter(s=>s.cat==='점심'||s.cat==='저녁').length,0);
+$('#nS').innerHTML=`${nStops}<small>곳</small>`;$('#nM').innerHTML=`${nMeals}<small>끼</small>`;
+const dtxt=dd>0?`D-${dd}`:dd===0?'D-DAY':dd>=-3?`여행 ${1-dd}일째`:'다녀옴';$('#cD').textContent=dtxt;$('#dpill').textContent=dtxt;
+$('#bStart').innerHTML=(dd<=0&&dd>=-3?'오늘 일정 보기':'여정 시작하기')+icon('arrow');
+$('#bStart').onclick=()=>{started=true;savePos();showCover(false)};
+$('#bBrand').onclick=()=>showCover(true);
+
+renderTabs();renderDay();syncUI();renderAll();refit();
+showCover(!started);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
